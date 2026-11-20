@@ -387,12 +387,12 @@ U32 SpiAnalyzer::GetMinimumSampleRateHz()
 
 const char* SpiAnalyzer::GetAnalyzerName() const
 {
-    return "SPI";
+    return "SPI DTR";
 }
 
 const char* GetAnalyzerName()
 {
-    return "SPI";
+    return "SPI DTR";
 }
 
 Analyzer* CreateAnalyzer()
