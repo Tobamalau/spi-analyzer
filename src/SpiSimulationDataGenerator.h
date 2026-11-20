@@ -23,13 +23,11 @@ class SpiSimulationDataGenerator
     ClockGenerator mClockGenerator;
 
     void CreateSpiTransaction();
-    void OutputWord_CPHA0( U64 mosi_data, U64 miso_data );
-    void OutputWord_CPHA1( U64 mosi_data, U64 miso_data );
+    void OutputWord( U64 data );
 
 
     SimulationChannelDescriptorGroup mSpiSimulationChannels;
-    SimulationChannelDescriptor* mMiso;
-    SimulationChannelDescriptor* mMosi;
+    SimulationChannelDescriptor* mData;
     SimulationChannelDescriptor* mClock;
     SimulationChannelDescriptor* mEnable;
 };

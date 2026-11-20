@@ -16,15 +16,7 @@ void SpiSimulationDataGenerator::Initialize( U32 simulation_sample_rate, SpiAnal
 
     mClockGenerator.Init( simulation_sample_rate / 10, simulation_sample_rate );
 
-    if( settings->mMisoChannel != UNDEFINED_CHANNEL )
-        mMiso = mSpiSimulationChannels.Add( settings->mMisoChannel, mSimulationSampleRateHz, BIT_LOW );
-    else
-        mMiso = NULL;
-
-    if( settings->mMosiChannel != UNDEFINED_CHANNEL )
-        mMosi = mSpiSimulationChannels.Add( settings->mMosiChannel, mSimulationSampleRateHz, BIT_LOW );
-    else
-        mMosi = NULL;
+    mData = mSpiSimulationChannels.Add( settings->mDataChannel, mSimulationSampleRateHz, BIT_LOW );
 
     mClock = mSpiSimulationChannels.Add( settings->mClockChannel, mSimulationSampleRateHz, mSettings->mClockInactiveState );
 
@@ -62,96 +54,29 @@ void SpiSimulationDataGenerator::CreateSpiTransaction()
 
     mSpiSimulationChannels.AdvanceAll( mClockGenerator.AdvanceByHalfPeriod( 2.0 ) );
 
-    if( mSettings->mDataValidEdge == AnalyzerEnums::LeadingEdge )
+    for( U32 i = 0; i < 3; i++ )
+        OutputWord( mValue++ );
+
+    if( mEnable != NULL )
     {
-        OutputWord_CPHA0( mValue, mValue + 1 );
-        mValue++;
+        mEnable->Transition();
 
-        OutputWord_CPHA0( mValue, mValue + 1 );
-        mValue++;
-
-        OutputWord_CPHA0( mValue, mValue + 1 );
-        mValue++;
-
-        if( mEnable != NULL )
-            mEnable->Transition();
-
-        OutputWord_CPHA0( mValue, mValue + 1 );
-        mValue++;
+        // With an odd number of DTR bits the last edge leaves the clock non-idle.
+        // Return it to idle only while the device is disabled.
+        mClock->TransitionIfNeeded( mSettings->mClockInactiveState );
     }
-    else
-    {
-        OutputWord_CPHA1( mValue, mValue + 1 );
-        mValue++;
-
-        OutputWord_CPHA1( mValue, mValue + 1 );
-        mValue++;
-
-        OutputWord_CPHA1( mValue, mValue + 1 );
-        mValue++;
-
-        if( mEnable != NULL )
-            mEnable->Transition();
-
-        OutputWord_CPHA1( mValue, mValue + 1 );
-        mValue++;
-    }
+    mData->TransitionIfNeeded( BIT_LOW );
 }
 
-void SpiSimulationDataGenerator::OutputWord_CPHA0( U64 mosi_data, U64 miso_data )
+void SpiSimulationDataGenerator::OutputWord( U64 data )
 {
-    BitExtractor mosi_bits( mosi_data, mSettings->mShiftOrder, mSettings->mBitsPerTransfer );
-    BitExtractor miso_bits( miso_data, mSettings->mShiftOrder, mSettings->mBitsPerTransfer );
+    BitExtractor bits( data, mSettings->mShiftOrder, mSettings->mBitsPerTransfer );
 
-    U32 count = mSettings->mBitsPerTransfer;
-    for( U32 i = 0; i < count; i++ )
+    for( U32 i = 0; i < mSettings->mBitsPerTransfer; i++ )
     {
-        if( mMosi != NULL )
-            mMosi->TransitionIfNeeded( mosi_bits.GetNextBit() );
-
-        if( mMiso != NULL )
-            mMiso->TransitionIfNeeded( miso_bits.GetNextBit() );
-
+        mData->TransitionIfNeeded( bits.GetNextBit() );
         mSpiSimulationChannels.AdvanceAll( mClockGenerator.AdvanceByHalfPeriod( .5 ) );
-        mClock->Transition(); // data valid
-
-        mSpiSimulationChannels.AdvanceAll( mClockGenerator.AdvanceByHalfPeriod( .5 ) );
-        mClock->Transition(); // data invalid
-    }
-
-    if( mMosi != NULL )
-        mMosi->TransitionIfNeeded( BIT_LOW );
-
-    if( mMiso != NULL )
-        mMiso->TransitionIfNeeded( BIT_LOW );
-
-    mSpiSimulationChannels.AdvanceAll( mClockGenerator.AdvanceByHalfPeriod( 2.0 ) );
-}
-
-void SpiSimulationDataGenerator::OutputWord_CPHA1( U64 mosi_data, U64 miso_data )
-{
-    BitExtractor mosi_bits( mosi_data, mSettings->mShiftOrder, mSettings->mBitsPerTransfer );
-    BitExtractor miso_bits( miso_data, mSettings->mShiftOrder, mSettings->mBitsPerTransfer );
-
-    U32 count = mSettings->mBitsPerTransfer;
-    for( U32 i = 0; i < count; i++ )
-    {
-        mClock->Transition(); // data invalid
-        if( mMosi != NULL )
-            mMosi->TransitionIfNeeded( mosi_bits.GetNextBit() );
-        if( mMiso != NULL )
-            mMiso->TransitionIfNeeded( miso_bits.GetNextBit() );
-
-        mSpiSimulationChannels.AdvanceAll( mClockGenerator.AdvanceByHalfPeriod( .5 ) );
-        mClock->Transition(); // data valid
-
+        mClock->Transition(); // every edge carries a bit
         mSpiSimulationChannels.AdvanceAll( mClockGenerator.AdvanceByHalfPeriod( .5 ) );
     }
-
-    if( mMosi != NULL )
-        mMosi->TransitionIfNeeded( BIT_LOW );
-    if( mMiso != NULL )
-        mMiso->TransitionIfNeeded( BIT_LOW );
-
-    mSpiSimulationChannels.AdvanceAll( mClockGenerator.AdvanceByHalfPeriod( 2.0 ) );
 }

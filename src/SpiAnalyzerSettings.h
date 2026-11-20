@@ -16,26 +16,22 @@ class SpiAnalyzerSettings : public AnalyzerSettings
 
     void UpdateInterfacesFromSettings();
 
-    Channel mMosiChannel;
-    Channel mMisoChannel;
+    Channel mDataChannel;
     Channel mClockChannel;
     Channel mEnableChannel;
     AnalyzerEnums::ShiftOrder mShiftOrder;
     U32 mBitsPerTransfer;
     BitState mClockInactiveState;
-    AnalyzerEnums::Edge mDataValidEdge;
     BitState mEnableActiveState;
 
 
   protected:
-    std::auto_ptr<AnalyzerSettingInterfaceChannel> mMosiChannelInterface;
-    std::auto_ptr<AnalyzerSettingInterfaceChannel> mMisoChannelInterface;
+    std::auto_ptr<AnalyzerSettingInterfaceChannel> mDataChannelInterface;
     std::auto_ptr<AnalyzerSettingInterfaceChannel> mClockChannelInterface;
     std::auto_ptr<AnalyzerSettingInterfaceChannel> mEnableChannelInterface;
     std::auto_ptr<AnalyzerSettingInterfaceNumberList> mShiftOrderInterface;
     std::auto_ptr<AnalyzerSettingInterfaceNumberList> mBitsPerTransferInterface;
     std::auto_ptr<AnalyzerSettingInterfaceNumberList> mClockInactiveStateInterface;
-    std::auto_ptr<AnalyzerSettingInterfaceNumberList> mDataValidEdgeInterface;
     std::auto_ptr<AnalyzerSettingInterfaceNumberList> mEnableActiveStateInterface;
 };
 

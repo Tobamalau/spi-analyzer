@@ -1,6 +1,19 @@
 # Saleae Serial Peripheral Interface (SPI) Analyzer
 
-Saleae Serial Peripheral Interface (SPI) Analyzer
+Single-data-line, double-transfer-rate (DTR) SPI analyzer for Saleae Logic 2.
+
+Select `DATA` and `CLOCK`, optionally `ENABLE`, then choose the clock idle
+polarity, bit order, and bits per transfer (1–64). Each clock edge, rising and
+falling, samples one bit from DATA. The first edge after enable (or the first
+edge after the clock is idle when enable is omitted) starts a word; successive
+words contain exactly the configured number of edges. Incomplete words at
+enable deassertion are discarded. There is no single-edge CPHA setting.
+
+The `result` frame contains one `data` byte array, most-significant byte
+first; for non-byte-aligned word widths, unused high bits of the first byte
+are zero. CSV exports have a `DATA` column.
+Existing Saleae SPI analyzer settings can be loaded: MOSI is selected as DATA
+if configured, otherwise MISO; the old CPHA setting is ignored.
 
 ## Getting Started
 
@@ -143,10 +156,9 @@ Indicates the enable signal has transitioned back to inactive, present when the 
 
 | Property | Type | Description |
 | :--- | :--- | :--- |
-| `miso` | bytes | Master in slave out, width in bits is determined by settings |
-| `mosi` | bytes | Master out slave in, width in bits is determined by settings |
+| `data` | bytes | Single data line, width in bits is determined by settings |
 
-A single word transaction, containing both MISO and MOSI
+A single DTR word sampled on successive clock edges.
 
 ### Frame Type: `"error"`
 
@@ -155,4 +167,3 @@ A single word transaction, containing both MISO and MOSI
 
 
 Indicates that the clock was in the wrong state when the enable signal transitioned to active
-

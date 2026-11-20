@@ -5,25 +5,17 @@
 #include <cstring>
 
 SpiAnalyzerSettings::SpiAnalyzerSettings()
-    : mMosiChannel( UNDEFINED_CHANNEL ),
-      mMisoChannel( UNDEFINED_CHANNEL ),
+    : mDataChannel( UNDEFINED_CHANNEL ),
       mClockChannel( UNDEFINED_CHANNEL ),
       mEnableChannel( UNDEFINED_CHANNEL ),
       mShiftOrder( AnalyzerEnums::MsbFirst ),
       mBitsPerTransfer( 8 ),
       mClockInactiveState( BIT_LOW ),
-      mDataValidEdge( AnalyzerEnums::LeadingEdge ),
       mEnableActiveState( BIT_LOW )
 {
-    mMosiChannelInterface.reset( new AnalyzerSettingInterfaceChannel() );
-    mMosiChannelInterface->SetTitleAndTooltip( "MOSI", "Master Out, Slave In" );
-    mMosiChannelInterface->SetChannel( mMosiChannel );
-    mMosiChannelInterface->SetSelectionOfNoneIsAllowed( true );
-
-    mMisoChannelInterface.reset( new AnalyzerSettingInterfaceChannel() );
-    mMisoChannelInterface->SetTitleAndTooltip( "MISO", "Master In, Slave Out" );
-    mMisoChannelInterface->SetChannel( mMisoChannel );
-    mMisoChannelInterface->SetSelectionOfNoneIsAllowed( true );
+    mDataChannelInterface.reset( new AnalyzerSettingInterfaceChannel() );
+    mDataChannelInterface->SetTitleAndTooltip( "DATA", "Single DTR data line (sampled on both clock edges)" );
+    mDataChannelInterface->SetChannel( mDataChannel );
 
     mClockChannelInterface.reset( new AnalyzerSettingInterfaceChannel() );
     mClockChannelInterface->SetTitleAndTooltip( "Clock", "Clock (CLK)" );
@@ -62,14 +54,6 @@ SpiAnalyzerSettings::SpiAnalyzerSettings()
     mClockInactiveStateInterface->AddNumber( BIT_HIGH, "Clock is High when inactive (CPOL = 1)", "CPOL = 1 (Clock Polarity)" );
     mClockInactiveStateInterface->SetNumber( mClockInactiveState );
 
-    mDataValidEdgeInterface.reset( new AnalyzerSettingInterfaceNumberList() );
-    mDataValidEdgeInterface->SetTitleAndTooltip( "Clock Phase", "" );
-    mDataValidEdgeInterface->AddNumber( AnalyzerEnums::LeadingEdge, "Data is Valid on Clock Leading Edge (CPHA = 0)",
-                                        "CPHA = 0 (Clock Phase)" );
-    mDataValidEdgeInterface->AddNumber( AnalyzerEnums::TrailingEdge, "Data is Valid on Clock Trailing Edge (CPHA = 1)",
-                                        "CPHA = 1 (Clock Phase)" );
-    mDataValidEdgeInterface->SetNumber( mDataValidEdge );
-
     mEnableActiveStateInterface.reset( new AnalyzerSettingInterfaceNumberList() );
     mEnableActiveStateInterface->SetTitleAndTooltip( "Enable Line", "" );
     mEnableActiveStateInterface->AddNumber( BIT_LOW, "Enable line is Active Low (Standard)", "" );
@@ -77,14 +61,12 @@ SpiAnalyzerSettings::SpiAnalyzerSettings()
     mEnableActiveStateInterface->SetNumber( mEnableActiveState );
 
 
-    AddInterface( mMosiChannelInterface.get() );
-    AddInterface( mMisoChannelInterface.get() );
+    AddInterface( mDataChannelInterface.get() );
     AddInterface( mClockChannelInterface.get() );
     AddInterface( mEnableChannelInterface.get() );
     AddInterface( mShiftOrderInterface.get() );
     AddInterface( mBitsPerTransferInterface.get() );
     AddInterface( mClockInactiveStateInterface.get() );
-    AddInterface( mDataValidEdgeInterface.get() );
     AddInterface( mEnableActiveStateInterface.get() );
 
 
@@ -94,8 +76,7 @@ SpiAnalyzerSettings::SpiAnalyzerSettings()
     AddExportExtension( 0, "csv", "csv" );
 
     ClearChannels();
-    AddChannel( mMosiChannel, "MOSI", false );
-    AddChannel( mMisoChannel, "MISO", false );
+    AddChannel( mDataChannel, "DATA", false );
     AddChannel( mClockChannel, "CLOCK", false );
     AddChannel( mEnableChannel, "ENABLE", false );
 }
@@ -106,14 +87,12 @@ SpiAnalyzerSettings::~SpiAnalyzerSettings()
 
 bool SpiAnalyzerSettings::SetSettingsFromInterfaces()
 {
-    Channel mosi = mMosiChannelInterface->GetChannel();
-    Channel miso = mMisoChannelInterface->GetChannel();
+    Channel data = mDataChannelInterface->GetChannel();
     Channel clock = mClockChannelInterface->GetChannel();
     Channel enable = mEnableChannelInterface->GetChannel();
 
     std::vector<Channel> channels;
-    channels.push_back( mosi );
-    channels.push_back( miso );
+    channels.push_back( data );
     channels.push_back( clock );
     channels.push_back( enable );
 
@@ -123,26 +102,23 @@ bool SpiAnalyzerSettings::SetSettingsFromInterfaces()
         return false;
     }
 
-    if( ( mosi == UNDEFINED_CHANNEL ) && ( miso == UNDEFINED_CHANNEL ) )
+    if( data == UNDEFINED_CHANNEL )
     {
-        SetErrorText( "Please select at least one input for either MISO or MOSI." );
+        SetErrorText( "Please select a DATA channel." );
         return false;
     }
 
-    mMosiChannel = mMosiChannelInterface->GetChannel();
-    mMisoChannel = mMisoChannelInterface->GetChannel();
+    mDataChannel = data;
     mClockChannel = mClockChannelInterface->GetChannel();
     mEnableChannel = mEnableChannelInterface->GetChannel();
 
     mShiftOrder = ( AnalyzerEnums::ShiftOrder )U32( mShiftOrderInterface->GetNumber() );
     mBitsPerTransfer = U32( mBitsPerTransferInterface->GetNumber() );
     mClockInactiveState = ( BitState )U32( mClockInactiveStateInterface->GetNumber() );
-    mDataValidEdge = ( AnalyzerEnums::Edge )U32( mDataValidEdgeInterface->GetNumber() );
     mEnableActiveState = ( BitState )U32( mEnableActiveStateInterface->GetNumber() );
 
     ClearChannels();
-    AddChannel( mMosiChannel, "MOSI", mMosiChannel != UNDEFINED_CHANNEL );
-    AddChannel( mMisoChannel, "MISO", mMisoChannel != UNDEFINED_CHANNEL );
+    AddChannel( mDataChannel, "DATA", true );
     AddChannel( mClockChannel, "CLOCK", mClockChannel != UNDEFINED_CHANNEL );
     AddChannel( mEnableChannel, "ENABLE", mEnableChannel != UNDEFINED_CHANNEL );
 
@@ -156,17 +132,32 @@ void SpiAnalyzerSettings::LoadSettings( const char* settings )
 
     const char* name_string; // the first thing in the archive is the name of the protocol analyzer that the data belongs to.
     text_archive >> &name_string;
-    if( strcmp( name_string, "SaleaeSpiAnalyzer" ) != 0 )
-        AnalyzerHelpers::Assert( "SaleaeSpiAnalyzer: Provided with a settings string that doesn't belong to us;" );
+    bool old_spi_settings = strcmp( name_string, "SaleaeSpiAnalyzer" ) == 0;
+    if( !old_spi_settings && strcmp( name_string, "SaleaeSpiDtrAnalyzer" ) != 0 )
+        AnalyzerHelpers::Assert( "SaleaeSpiDtrAnalyzer: Provided with a settings string that doesn't belong to us;" );
 
-    text_archive >> mMosiChannel;
-    text_archive >> mMisoChannel;
+    if( old_spi_settings )
+    {
+        Channel mosi, miso;
+        text_archive >> mosi;
+        text_archive >> miso;
+        // The old analyzer allowed either or both data lines; prefer MOSI.
+        mDataChannel = mosi != UNDEFINED_CHANNEL ? mosi : miso;
+    }
+    else
+    {
+        text_archive >> mDataChannel;
+    }
     text_archive >> mClockChannel;
     text_archive >> mEnableChannel;
     text_archive >> *( U32* )&mShiftOrder;
     text_archive >> mBitsPerTransfer;
     text_archive >> *( U32* )&mClockInactiveState;
-    text_archive >> *( U32* )&mDataValidEdge;
+    if( old_spi_settings )
+    {
+        U32 old_clock_phase;
+        text_archive >> old_clock_phase; // DTR samples both edges, regardless of the old CPHA setting.
+    }
     text_archive >> *( U32* )&mEnableActiveState;
 
     // bool success = text_archive >> mUsePackets;  //new paramater added -- do this for backwards compatibility
@@ -174,8 +165,7 @@ void SpiAnalyzerSettings::LoadSettings( const char* settings )
     //	mUsePackets = false; //if the archive fails, set the default value
 
     ClearChannels();
-    AddChannel( mMosiChannel, "MOSI", mMosiChannel != UNDEFINED_CHANNEL );
-    AddChannel( mMisoChannel, "MISO", mMisoChannel != UNDEFINED_CHANNEL );
+    AddChannel( mDataChannel, "DATA", mDataChannel != UNDEFINED_CHANNEL );
     AddChannel( mClockChannel, "CLOCK", mClockChannel != UNDEFINED_CHANNEL );
     AddChannel( mEnableChannel, "ENABLE", mEnableChannel != UNDEFINED_CHANNEL );
 
@@ -186,15 +176,13 @@ const char* SpiAnalyzerSettings::SaveSettings()
 {
     SimpleArchive text_archive;
 
-    text_archive << "SaleaeSpiAnalyzer";
-    text_archive << mMosiChannel;
-    text_archive << mMisoChannel;
+    text_archive << "SaleaeSpiDtrAnalyzer";
+    text_archive << mDataChannel;
     text_archive << mClockChannel;
     text_archive << mEnableChannel;
     text_archive << mShiftOrder;
     text_archive << mBitsPerTransfer;
     text_archive << mClockInactiveState;
-    text_archive << mDataValidEdge;
     text_archive << mEnableActiveState;
 
     return SetReturnString( text_archive.GetString() );
@@ -202,13 +190,11 @@ const char* SpiAnalyzerSettings::SaveSettings()
 
 void SpiAnalyzerSettings::UpdateInterfacesFromSettings()
 {
-    mMosiChannelInterface->SetChannel( mMosiChannel );
-    mMisoChannelInterface->SetChannel( mMisoChannel );
+    mDataChannelInterface->SetChannel( mDataChannel );
     mClockChannelInterface->SetChannel( mClockChannel );
     mEnableChannelInterface->SetChannel( mEnableChannel );
     mShiftOrderInterface->SetNumber( mShiftOrder );
     mBitsPerTransferInterface->SetNumber( mBitsPerTransfer );
     mClockInactiveStateInterface->SetNumber( mClockInactiveState );
-    mDataValidEdgeInterface->SetNumber( mDataValidEdge );
     mEnableActiveStateInterface->SetNumber( mEnableActiveState );
 }
