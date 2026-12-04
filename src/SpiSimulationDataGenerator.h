@@ -18,6 +18,7 @@ class SpiSimulationDataGenerator
     SpiAnalyzerSettings* mSettings;
     U32 mSimulationSampleRateHz;
     U64 mValue;
+    bool mFirstTransaction;
 
   protected: // SPI specific
     ClockGenerator mClockGenerator;

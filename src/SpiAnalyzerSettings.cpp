@@ -11,7 +11,8 @@ SpiAnalyzerSettings::SpiAnalyzerSettings()
       mShiftOrder( AnalyzerEnums::MsbFirst ),
       mBitsPerTransfer( 8 ),
       mClockInactiveState( BIT_LOW ),
-      mEnableActiveState( BIT_LOW )
+      mEnableActiveState( BIT_LOW ),
+      mFirstSamplingEdge( BIT_HIGH )
 {
     mDataChannelInterface.reset( new AnalyzerSettingInterfaceChannel() );
     mDataChannelInterface->SetTitleAndTooltip( "DATA", "Single DTR data line (sampled on both clock edges)" );
@@ -54,6 +55,12 @@ SpiAnalyzerSettings::SpiAnalyzerSettings()
     mClockInactiveStateInterface->AddNumber( BIT_HIGH, "Clock is High when inactive (CPOL = 1)", "CPOL = 1 (Clock Polarity)" );
     mClockInactiveStateInterface->SetNumber( mClockInactiveState );
 
+    mFirstSamplingEdgeInterface.reset( new AnalyzerSettingInterfaceNumberList() );
+    mFirstSamplingEdgeInterface->SetTitleAndTooltip( "First Sampling Edge", "First clock edge carrying data after enable becomes active" );
+    mFirstSamplingEdgeInterface->AddNumber( BIT_HIGH, "Rising edge", "Start sampling on the first rising clock edge" );
+    mFirstSamplingEdgeInterface->AddNumber( BIT_LOW, "Falling edge", "Start sampling on the first falling clock edge" );
+    mFirstSamplingEdgeInterface->SetNumber( mFirstSamplingEdge );
+
     mEnableActiveStateInterface.reset( new AnalyzerSettingInterfaceNumberList() );
     mEnableActiveStateInterface->SetTitleAndTooltip( "Enable Line", "" );
     mEnableActiveStateInterface->AddNumber( BIT_LOW, "Enable line is Active Low (Standard)", "" );
@@ -67,6 +74,7 @@ SpiAnalyzerSettings::SpiAnalyzerSettings()
     AddInterface( mShiftOrderInterface.get() );
     AddInterface( mBitsPerTransferInterface.get() );
     AddInterface( mClockInactiveStateInterface.get() );
+    AddInterface( mFirstSamplingEdgeInterface.get() );
     AddInterface( mEnableActiveStateInterface.get() );
 
 
@@ -116,6 +124,7 @@ bool SpiAnalyzerSettings::SetSettingsFromInterfaces()
     mBitsPerTransfer = U32( mBitsPerTransferInterface->GetNumber() );
     mClockInactiveState = ( BitState )U32( mClockInactiveStateInterface->GetNumber() );
     mEnableActiveState = ( BitState )U32( mEnableActiveStateInterface->GetNumber() );
+    mFirstSamplingEdge = ( BitState )U32( mFirstSamplingEdgeInterface->GetNumber() );
 
     ClearChannels();
     AddChannel( mDataChannel, "DATA", true );
@@ -159,6 +168,11 @@ void SpiAnalyzerSettings::LoadSettings( const char* settings )
         text_archive >> old_clock_phase; // DTR samples both edges, regardless of the old CPHA setting.
     }
     text_archive >> *( U32* )&mEnableActiveState;
+    U32 first_sampling_edge;
+    if( text_archive >> first_sampling_edge )
+        mFirstSamplingEdge = ( BitState )first_sampling_edge;
+    else
+        mFirstSamplingEdge = Invert( mClockInactiveState ); // old settings always sampled the first edge
 
     // bool success = text_archive >> mUsePackets;  //new paramater added -- do this for backwards compatibility
     // if( success == false )
@@ -184,6 +198,7 @@ const char* SpiAnalyzerSettings::SaveSettings()
     text_archive << mBitsPerTransfer;
     text_archive << mClockInactiveState;
     text_archive << mEnableActiveState;
+    text_archive << mFirstSamplingEdge;
 
     return SetReturnString( text_archive.GetString() );
 }
@@ -197,4 +212,5 @@ void SpiAnalyzerSettings::UpdateInterfacesFromSettings()
     mBitsPerTransferInterface->SetNumber( mBitsPerTransfer );
     mClockInactiveStateInterface->SetNumber( mClockInactiveState );
     mEnableActiveStateInterface->SetNumber( mEnableActiveState );
+    mFirstSamplingEdgeInterface->SetNumber( mFirstSamplingEdge );
 }

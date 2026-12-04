@@ -23,6 +23,7 @@ class SpiAnalyzerSettings : public AnalyzerSettings
     U32 mBitsPerTransfer;
     BitState mClockInactiveState;
     BitState mEnableActiveState;
+    BitState mFirstSamplingEdge; // BIT_HIGH = rising, BIT_LOW = falling
 
 
   protected:
@@ -33,6 +34,7 @@ class SpiAnalyzerSettings : public AnalyzerSettings
     std::auto_ptr<AnalyzerSettingInterfaceNumberList> mBitsPerTransferInterface;
     std::auto_ptr<AnalyzerSettingInterfaceNumberList> mClockInactiveStateInterface;
     std::auto_ptr<AnalyzerSettingInterfaceNumberList> mEnableActiveStateInterface;
+    std::auto_ptr<AnalyzerSettingInterfaceNumberList> mFirstSamplingEdgeInterface;
 };
 
 #endif // SPI_ANALYZER_SETTINGS

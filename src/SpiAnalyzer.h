@@ -42,6 +42,7 @@ class SpiAnalyzer : public Analyzer2
     AnalyzerChannelData* mEnable;
 
     U64 mCurrentSample;
+    bool mFirstBitPending;
     DataBuilder mDataResult;
 
 

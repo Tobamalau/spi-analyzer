@@ -11,9 +11,10 @@ SpiAnalyzer::SpiAnalyzer()
     : Analyzer2(),
       mSettings( new SpiAnalyzerSettings() ),
       mSimulationInitilized( false ),
-       mData( NULL ),
+      mData( NULL ),
       mClock( NULL ),
-      mEnable( NULL )
+      mEnable( NULL ),
+      mFirstBitPending( false )
 {
     SetAnalyzerSettings( mSettings.get() );
     UseFrameV2();
@@ -56,6 +57,7 @@ void SpiAnalyzer::AdvanceToActiveEnableEdgeWithCorrectClockPolarity()
     {
         if( IsInitialClockPolarityCorrect() == true ) // if false, this function moves to the next active enable edge.
         {
+            mFirstBitPending = true;
             if( mEnable )
             {
                 FrameV2 frame_v2_start_of_transaction;
@@ -190,7 +192,22 @@ bool SpiAnalyzer::WouldAdvancingTheClockToggleEnable( bool add_disable_frame, U6
 
 void SpiAnalyzer::GetWord()
 {
-    // Each clock transition samples one bit. The first transition after enable is the first bit.
+    // Sample every clock transition once the selected first edge has arrived.
+    // Skip at most one edge at the start of each transaction, never between words.
+    if( mFirstBitPending )
+    {
+        if( Invert( mClock->GetBitState() ) != mSettings->mFirstSamplingEdge )
+        {
+            if( WouldAdvancingTheClockToggleEnable( true, nullptr ) )
+            {
+                AdvanceToActiveEnableEdgeWithCorrectClockPolarity();
+                return;
+            }
+            mClock->AdvanceToNextEdge();
+        }
+        mFirstBitPending = false;
+    }
+
     const U32 bits_per_transfer = mSettings->mBitsPerTransfer;
     const U32 bytes_per_transfer = ( bits_per_transfer + 7 ) / 8;
 

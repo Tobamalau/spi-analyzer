@@ -3,17 +3,20 @@
 Single-data-line, double-transfer-rate (DTR) SPI analyzer for Saleae Logic 2.
 
 Select `DATA` and `CLOCK`, optionally `ENABLE`, then choose the clock idle
-polarity, bit order, and bits per transfer (1–64). Each clock edge, rising and
-falling, samples one bit from DATA. The first edge after enable (or the first
-edge after the clock is idle when enable is omitted) starts a word; successive
-words contain exactly the configured number of edges. Incomplete words at
-enable deassertion are discarded. There is no single-edge CPHA setting.
+polarity, **First Sampling Edge** (rising or falling), bit order, and bits per
+transfer (1–64). If the first edge after CS is not the selected edge, it is
+skipped; starting at the selected edge, **both** rising and falling clock
+edges sample one bit from DATA. This selection applies once per CS assertion,
+not once per word. With no enable channel, it applies once at capture start.
+Successive words contain exactly the configured number of edges. Incomplete
+words at enable deassertion are discarded. There is no single-edge CPHA setting.
 
 The `result` frame contains one `data` byte array, most-significant byte
 first; for non-byte-aligned word widths, unused high bits of the first byte
 are zero. CSV exports have a `DATA` column.
-Existing Saleae SPI analyzer settings can be loaded: MOSI is selected as DATA
-if configured, otherwise MISO; the old CPHA setting is ignored.
+Existing DTR settings retain their original first-edge behavior on load.
+Saleae SPI analyzer settings can also be loaded: MOSI is selected as DATA if
+configured, otherwise MISO; the old CPHA setting is ignored.
 
 ## Getting Started
 

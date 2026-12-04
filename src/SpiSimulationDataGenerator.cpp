@@ -28,6 +28,7 @@ void SpiSimulationDataGenerator::Initialize( U32 simulation_sample_rate, SpiAnal
     mSpiSimulationChannels.AdvanceAll( mClockGenerator.AdvanceByHalfPeriod( 10.0 ) ); // insert 10 bit-periods of idle
 
     mValue = 0;
+    mFirstTransaction = true;
 }
 
 U32 SpiSimulationDataGenerator::GenerateSimulationData( U64 largest_sample_requested, U32 sample_rate,
@@ -53,6 +54,15 @@ void SpiSimulationDataGenerator::CreateSpiTransaction()
         mEnable->Transition();
 
     mSpiSimulationChannels.AdvanceAll( mClockGenerator.AdvanceByHalfPeriod( 2.0 ) );
+
+    // Generate the non-data edge when the selected first sampling edge is
+    // the second transition after CS. Without CS, only skip once at startup.
+    if( ( mEnable != NULL || mFirstTransaction ) && mSettings->mFirstSamplingEdge == mSettings->mClockInactiveState )
+    {
+        mClock->Transition();
+        mSpiSimulationChannels.AdvanceAll( mClockGenerator.AdvanceByHalfPeriod( .5 ) );
+    }
+    mFirstTransaction = false;
 
     for( U32 i = 0; i < 3; i++ )
         OutputWord( mValue++ );
